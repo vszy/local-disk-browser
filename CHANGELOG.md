@@ -2,6 +2,12 @@
 
 Newest first. The current version is in `LocalDiskBrowser.csproj` and at the top of `README.md`.
 
+### 2.7.2
+The app pool name in the `icacls` command (README and AGENTS.md) is now `LocalDiskBrowser` instead of `Deployer`. Documentation only.
+
+### 2.7.1
+README: the "Publish to IIS" section now lists the `icacls` command to run on the server after each deploy so the app pool can write/delete on the whole D: drive. Documentation only.
+
 ### 2.7.0
 SQL explorer: the definitions of tables, stored procedures, views, table types and functions are now shown in a read-only code editor (SQL colours, line numbers, Ctrl+F find, select and copy) instead of plain text. The Copy button is now a copy icon in a small bar above the code.
 

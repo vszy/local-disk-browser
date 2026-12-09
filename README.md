@@ -27,7 +27,7 @@ A plain, functional web-based file manager for the disks of the machine it runs 
 Browse drives and folders, copy / move / delete, zip / extract, edit text files, upload and download, view properties.
 No fancy design on purpose. Protected by a login.
 
-**Current version: 2.7.0** (shown on the login page; defined in `LocalDiskBrowser.csproj`)
+**Current version: 2.7.2** (shown on the login page; defined in `LocalDiskBrowser.csproj`)
 
 ## Features
 
@@ -78,6 +78,13 @@ then open http://localhost:5195 and log in (default `Admin` / `Admin@123`).
 3. The project `web.config` raises the IIS request limit; the app works as a site or as a sub-application (e.g. `/Deployer`).
 4. Give `IIS AppPool\<pool name>` Read & Execute on the app folder, and the access you want it to have on the disks it manages (write access for copy/move/delete/upload/edit).
 5. Hard-refresh the browser (Ctrl+F5) after each deploy so the cached JavaScript is replaced.
+6. **After each deploy, run this on the server** in an **administrator** PowerShell or Command Prompt, so the app can write/delete in every folder of the D: drive (app pool `LocalDiskBrowser`; change the pool name and drive if yours differ):
+
+   ```powershell
+   icacls "D:\" /grant "IIS AppPool\LocalDiskBrowser:(OI)(CI)M" /C /Q
+   ```
+
+   It gives Modify on the whole drive, inherited by everything below. No `/T`, so it is fast; `/C` continues past errors, `/Q` is quiet. "Access is denied" lines for `System Volume Information` and `$RECYCLE.BIN` are normal. If some folders still fail (inheritance turned off), run it once off-hours with `/T` added (slow on big drives). For a folder owned by another user run `takeown /F "D:\Folder" /R /D Y` first, then the `icacls` again.
 
 **The SQL Server editor runs any SQL the configured login may run**, for everyone who logs in to this app (every run is written to `logs/sql-audit.log`: time, user@IP, server/database, SQL text; never the connection string). Give the connection string a login with limited rights, keep HTTPS on and change the default password.
 

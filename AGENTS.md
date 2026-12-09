@@ -51,19 +51,19 @@ Deployed to IIS (e.g. `https://your-server.example.com/Deployer/`, hosted as a *
 - **IIS deploy:** the DLL is locked while the app pool runs; stop the pool (or use `app_offline.htm`) before copying. Browsers cache JS, so users need Ctrl+F5.
 - Do not commit real passwords; the defaults in `appsettings.json` must be changed on the server.
 
-## Server permissions (IIS app pool `Deployer`)
+## Server permissions (IIS app pool `LocalDiskBrowser`)
 
 The app can only delete / write what the app pool account may. Run on the **server** in an **administrator** Command Prompt:
 
 ```
-icacls "D:\" /grant "IIS AppPool\Deployer:(OI)(CI)M" /C /Q
+icacls "D:\" /grant "IIS AppPool\LocalDiskBrowser:(OI)(CI)M" /C /Q
 ```
 
 Gives Modify on the whole D: drive, inherited by everything below. No `/T`, so it is fast; `/C` continues past errors, `/Q` is quiet.
 Only if some folders still fail (their inheritance is turned off), run once, off-hours, because it is slow and makes the server lag on big drives:
 
 ```
-icacls "D:\" /grant "IIS AppPool\Deployer:(OI)(CI)M" /T /C /Q
+icacls "D:\" /grant "IIS AppPool\LocalDiskBrowser:(OI)(CI)M" /T /C /Q
 ```
 
 For a folder owned by another user: `takeown /F "D:\Folder" /R /D Y`, then repeat the `icacls` for that folder.
