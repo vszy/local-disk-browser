@@ -633,6 +633,7 @@
     $('bProps').onclick = props;
     $('bRefresh').onclick = async () => { await loadDrivesAndItems(); await reload(); };
     $('bSql').onclick = () => window.open(BASE + 'Sql', '_blank'); // the SQL Server editor is its own page
+    $('bSwagger').onclick = () => window.open(BASE + 'swagger', '_blank'); // Deploy API docs (needs the login, which the user has)
     $('chkHidden').onchange = () => reload();
     // Recent lists: a folder that no longer opens is dropped from the list; "Clear" empties one list.
     $('sidebar').addEventListener('click', async e => {

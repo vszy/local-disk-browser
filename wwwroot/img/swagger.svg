@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" role="img" aria-label="Swagger">
+  <circle cx="12" cy="12" r="11.5" fill="#85ea2d" stroke="#173647" stroke-width="1"/>
+  <g fill="none" stroke="#173647" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8.6 6.2c-1.5 0-1.9.9-1.9 2v1.4c0 1-.5 1.9-1.6 2.4 1.1.5 1.6 1.400 1.6 2.400v1.400c0 1.100.4 2 1.900 2"/>
+    <path d="M15.4 6.2c1.500 0 1.900.9 1.900 2v1.400c0 1 .5 1.900 1.600 2.400-1.100.5-1.600 1.400-1.600 2.400v1.400c0 1.100-.4 2-1.900 2"/>
+  </g>
+  <g fill="#173647"><circle cx="9.600" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="14.400" cy="12" r="1"/></g>
+</svg>

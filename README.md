@@ -27,7 +27,7 @@ A plain, functional web-based file manager for the disks of the machine it runs 
 Browse drives and folders, copy / move / delete, zip / extract, edit text files, upload and download, view properties.
 No fancy design on purpose. Protected by a login.
 
-**Current version: 2.9.1** (shown on the login page; defined in `LocalDiskBrowser.csproj`)
+**Current version: 2.10.0** (shown on the login page; defined in `LocalDiskBrowser.csproj`)
 
 ## Features
 
@@ -61,7 +61,7 @@ curl -X POST https://your-server.example.com/Deployer/api/deploy \
 
 Steps: check key and `Deploy:Targets` -> save and unpack the archive to a staging folder (a corrupt archive fails here, the site is untouched) -> stop the pool and wait -> delete everything in `path` except the excluded paths -> move the staged files in (archive files under an excluded path are skipped, so excluded data is never overwritten) -> start the pool (also after a failure). The JSON answer lists the steps; 200 ok, 400 nothing changed, 401 bad key, 403 target not allowed, 409 deploy already running for that pool, 500 failed after the pool was stopped (`poolRunning` says whether it was started again; the folder may be partly deployed). Every call is written to `logs/deploy-audit.log`.
 
-**Swagger:** `/swagger` (log in first) shows the Deploy API with a "Try it out" form and an Authorize button for the key. It documents only `api/deploy`.
+**Swagger:** `/swagger` (log in first; the Swagger button after the SQL Server button in the toolbar opens it) shows the Deploy API with a "Try it out" form and an Authorize button for the key. It documents only `api/deploy`.
 
 Rules: cannot target the pool this app runs in, a drive root, or a folder overlapping this app. The account the app pool runs as must be a **local administrator** (to stop / start pools) and have Modify on the deploy path. Use HTTPS; the key is the only protection.
 

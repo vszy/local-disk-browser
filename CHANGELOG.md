@@ -2,6 +2,9 @@
 
 Newest first. The current version is in `LocalDiskBrowser.csproj` and at the top of `README.md`.
 
+### 2.10.0
+Toolbar: a **Swagger** button (logo image, `wwwroot/img/swagger.svg`) right after the SQL Server button opens the Deploy API docs (`/swagger`) in a new tab.
+
 ### 2.9.1
 Fix: an error while showing the login page caused an endless redirect (login -> /Home/Error -> login ...) until IIS answered "404.15 query string too long", hiding the real error. `/Home/Error` is now anonymous. Unhandled exceptions are also written to `logs/app-error.log` (time, path, exception; no headers or bodies), so the real cause can be read on the server.
 
