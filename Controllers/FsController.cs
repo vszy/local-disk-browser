@@ -154,7 +154,7 @@ namespace LocalDiskBrowser.Controllers
         }
 
         /// <summary>Plain .NET delete (no shell). Clears the Read-only flag first, like Explorer does after confirmation.</summary>
-        private static void DeletePermanently(string path, bool isDir)
+        internal static void DeletePermanently(string path, bool isDir)
         {
             if (!isDir)
             {
@@ -317,18 +317,10 @@ namespace LocalDiskBrowser.Controllers
             {
                 if (!System.IO.File.Exists(req.Path)) return BadRequest(new { error = "Archive not found." });
                 var parent = Path.GetDirectoryName(Path.GetFullPath(req.Path))!;
-                var lower = req.Path.ToLowerInvariant();
-                var kind = lower.EndsWith(".zip") ? "zip"
-                         : lower.EndsWith(".tar.gz") || lower.EndsWith(".tgz") ? "tgz"
-                         : lower.EndsWith(".tar") ? "tar"
-                         : lower.EndsWith(".gz") ? "gz"
-                         : lower.EndsWith(".rar") ? "rar"
-                         : lower.EndsWith(".7z") ? "7z" : null;
+                var kind = Services.ArchiveService.KindOf(req.Path);
                 if (kind == null) return BadRequest(new { error = "Unsupported archive. Supported: .zip, .rar, .7z, .tar, .tar.gz, .tgz, .gz." });
 
-                var baseName = Path.GetFileName(req.Path);
-                foreach (var suffix in new[] { ".tar.gz", ".tgz", ".zip", ".tar", ".gz", ".rar", ".7z" })
-                    if (baseName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) { baseName = baseName[..^suffix.Length]; break; }
+                var baseName = Services.ArchiveService.StripSuffix(Path.GetFileName(req.Path));
 
                 // No destination = extract right next to the archive (no wrapper folder).
                 var target = req.Dest;
@@ -336,33 +328,7 @@ namespace LocalDiskBrowser.Controllers
                 else if (!Path.IsPathRooted(target)) target = Path.Combine(parent, target);
 
                 Directory.CreateDirectory(target);
-                // .NET refuses entries that escape the target dir (zip-slip) and throws on existing files.
-                switch (kind)
-                {
-                    case "zip":
-                        ZipFile.ExtractToDirectory(req.Path, target, overwriteFiles: req.Overwrite);
-                        break;
-                    case "tar":
-                        await using (var fs = System.IO.File.OpenRead(req.Path))
-                            await System.Formats.Tar.TarFile.ExtractToDirectoryAsync(fs, target, overwriteFiles: req.Overwrite);
-                        break;
-                    case "tgz":
-                        await using (var fs = System.IO.File.OpenRead(req.Path))
-                        await using (var gz = new GZipStream(fs, CompressionMode.Decompress))
-                            await System.Formats.Tar.TarFile.ExtractToDirectoryAsync(gz, target, overwriteFiles: req.Overwrite);
-                        break;
-                    case "rar":
-                    case "7z":
-                        ExtractWithSharpCompress(req.Path, target, req.Overwrite);
-                        break;
-                    case "gz":
-                        var outFile = Path.Combine(target, baseName);
-                        await using (var fs = System.IO.File.OpenRead(req.Path))
-                        await using (var gz = new GZipStream(fs, CompressionMode.Decompress))
-                        await using (var o = new FileStream(outFile, req.Overwrite ? FileMode.Create : FileMode.CreateNew, FileAccess.Write))
-                            await gz.CopyToAsync(o);
-                        break;
-                }
+                await Services.ArchiveService.ExtractAsync(req.Path, kind, target, req.Overwrite, baseName);
                 return Ok(new { ok = true, created = target });
             }
             catch (IOException ex) when (!req.Overwrite && (ex.Message.Contains("already exists") || ex.HResult == unchecked((int)0x80070050) || ex.HResult == unchecked((int)0x800700B7)))
@@ -371,29 +337,6 @@ namespace LocalDiskBrowser.Controllers
             }
             catch (InvalidDataException) { return BadRequest(new { error = "The archive is corrupt or not a valid archive of that type." }); }
             catch (Exception ex) { return BadRequest(new { error = ex.Message }); }
-        }
-
-        /// <summary>Extracts .rar / .7z. Each entry path is checked to stay inside the target folder, and existing files are never overwritten.</summary>
-        private static void ExtractWithSharpCompress(string archivePath, string target, bool overwrite)
-        {
-            var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(target)) + Path.DirectorySeparatorChar;
-            using var archive = SharpCompress.Archives.ArchiveFactory.OpenArchive(archivePath);
-            if (archive.Entries.Any(e => e.IsEncrypted))
-                throw new InvalidOperationException("The archive is password-protected, which is not supported.");
-
-            foreach (var entry in archive.Entries)
-            {
-                if (string.IsNullOrEmpty(entry.Key)) continue;
-                var dest = Path.GetFullPath(Path.Combine(root, entry.Key.Replace('/', Path.DirectorySeparatorChar)));
-                if (!dest.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException($"Archive entry escapes the target folder: {entry.Key}");
-
-                if (entry.IsDirectory) { Directory.CreateDirectory(dest); continue; }
-                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-                using var src = entry.OpenEntryStream();
-                using var dst = new FileStream(dest, overwrite ? FileMode.Create : FileMode.CreateNew, FileAccess.Write); // CreateNew throws if it exists
-                src.CopyTo(dst);
-            }
         }
 
         // ---------- properties ----------

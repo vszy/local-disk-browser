@@ -27,7 +27,7 @@ A plain, functional web-based file manager for the disks of the machine it runs 
 Browse drives and folders, copy / move / delete, zip / extract, edit text files, upload and download, view properties.
 No fancy design on purpose. Protected by a login.
 
-**Current version: 2.7.2** (shown on the login page; defined in `LocalDiskBrowser.csproj`)
+**Current version: 2.9.0** (shown on the login page; defined in `LocalDiskBrowser.csproj`)
 
 ## Features
 
@@ -49,6 +49,22 @@ No fancy design on purpose. Protected by a login.
 
 Not possible in a browser: putting server files on your computer's clipboard (use Download instead).
 
+## Deploy API (CI/CD)
+
+`POST api/deploy` (multipart form, header `X-Deploy-Key`; no login cookie needed). Fields: `file` (.zip / .rar / .7z / .tar.gz), `pool` (IIS app pool), `path` (deploy folder), `exclude` (optional, repeat the field or use commas; paths relative to `path`, e.g. `App_Data`, `config/keys`).
+
+```
+curl -X POST https://your-server.example.com/Deployer/api/deploy \
+  -H "X-Deploy-Key: <key>" -F file=@site.zip -F pool=MyAppPool \
+  --form-string "path=D:\Sites\MyApp" -F exclude=App_Data -F exclude=logs
+```
+
+Steps: check key and `Deploy:Targets` -> save and unpack the archive to a staging folder (a corrupt archive fails here, the site is untouched) -> stop the pool and wait -> delete everything in `path` except the excluded paths -> move the staged files in (archive files under an excluded path are skipped, so excluded data is never overwritten) -> start the pool (also after a failure). The JSON answer lists the steps; 200 ok, 400 nothing changed, 401 bad key, 403 target not allowed, 409 deploy already running for that pool, 500 failed after the pool was stopped (`poolRunning` says whether it was started again; the folder may be partly deployed). Every call is written to `logs/deploy-audit.log`.
+
+**Swagger:** `/swagger` (log in first) shows the Deploy API with a "Try it out" form and an Authorize button for the key. It documents only `api/deploy`.
+
+Rules: cannot target the pool this app runs in, a drive root, or a folder overlapping this app. The account the app pool runs as must be a **local administrator** (to stop / start pools) and have Modify on the deploy path. Use HTTPS; the key is the only protection.
+
 ## Run locally
 
 ```
@@ -69,6 +85,10 @@ then open http://localhost:5195 and log in (default `Admin` / `Admin@123`).
 | `SqlEditor:AllowedServers` | Optional list of server host names users may connect to (`["*"]` or empty = any). |
 | `SqlEditor:CommandTimeoutSeconds` | Per-batch timeout, default 120. |
 | `SqlEditor:DisplayRows` / `SqlEditor:ExportRows` | Rows shown in the grid (default 5000) / rows kept for the Excel and CSV download (default 200000). |
+| `Deploy:ApiKey` | Key for the deploy API (`POST api/deploy`), sent as header `X-Deploy-Key`. At least 24 characters. Empty / missing = the API is disabled (503). |
+| `Deploy:Targets` | Allowed deploys: list of `{ "Pool": "...", "Path": "..." }`. A request must match one pair exactly, otherwise 403. |
+| `Deploy:PoolTimeoutSeconds` | How long to wait for a pool to stop / start (default 60). |
+| `Deploy:SkipIis` | **Testing only** (`true` = do not stop / start any pool). Never set on a real server. |
 | `PathBase` | Optional. Only for hosting outside IIS under a sub-path. IIS sets this itself. |
 
 ## Publish to IIS
@@ -98,6 +118,9 @@ Controllers/AccountController.cs login / logout (cookie auth)
 Controllers/HomeController.cs    main page and editor page
 Controllers/SqlController.cs     SQL Server editor page
 Controllers/SqlApiController.cs  SQL Server API (/api/sql: pubkey, save, forget, connect, query, objects, definition, export, prof/start|poll|stop)
+Controllers/DeployController.cs  deploy API (/api/deploy, API-key auth)
+Services/ArchiveService.cs       archive extraction (file manager + deploy)
+Services/IisPoolService.cs       stop / start IIS app pools
 Services/SqlProfilerService.cs   SQL profiler (Extended Events sessions, lease cleanup)
 Services/SqlConnStore.cs         saved SQL connections (encrypted files in App_Data) + RSA key for the browser envelope
 Views/Home/Index.cshtml          file browser page

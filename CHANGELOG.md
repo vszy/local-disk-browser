@@ -2,6 +2,12 @@
 
 Newest first. The current version is in `LocalDiskBrowser.csproj` and at the top of `README.md`.
 
+### 2.9.0
+**Swagger** for the Deploy API at `/swagger` (Swashbuckle.AspNetCore 6.9.0): interactive docs, an Authorize button for the `X-Deploy-Key`, and the status codes. Needs the normal login. Only `api/deploy` is documented. The server URL follows the sub-application path, so "Try it out" works under `/Deployer`.
+
+### 2.8.0
+**Deploy API** (`POST api/deploy`, API key in `X-Deploy-Key`): upload a zip / rar archive, stop the given IIS app pool, delete the deploy folder except the excluded paths, unpack the archive there, start the pool again. Only pool / path pairs listed in `Deploy:Targets` are accepted. See the README section "Deploy API". New: `Controllers/DeployController.cs`, `Services/IisPoolService.cs` (Microsoft.Web.Administration), `Services/ArchiveService.cs`. The archive extraction of the file manager moved into `ArchiveService` (same behaviour). The `X-Requested-With` check is skipped for `/api/deploy` only (it uses no cookie).
+
 ### 2.7.2
 The app pool name in the `icacls` command (README and AGENTS.md) is now `LocalDiskBrowser` instead of `Deployer`. Documentation only.
 

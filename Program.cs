@@ -15,6 +15,40 @@ builder.Services.AddSingleton<LocalDiskBrowser.Services.SqlConnStore>();
 builder.Services.AddSingleton<LocalDiskBrowser.Services.SqlProfilerService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<LocalDiskBrowser.Services.SqlProfilerService>());
 
+// Deploy API (api/deploy): stops / starts IIS pools. Authenticated by API key inside the controller.
+builder.Services.AddSingleton<LocalDiskBrowser.Services.IisPoolService>();
+
+// Swagger: documents ONLY the deploy API (the other /api routes are the app's own cookie + CSRF-header API).
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(c =>
+{
+    c.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
+    {
+        Title = "Local Disk Browser - Deploy API",
+        Version = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "1",
+        Description = "Upload an archive, stop the IIS app pool, delete the deploy folder (except the excluded paths), unpack the archive, start the pool.\n\n"
+            + "Click **Authorize** and enter the key from `Deploy:ApiKey` (sent as header `X-Deploy-Key`). The pool / path pair must be listed in `Deploy:Targets`.\n\n"
+            + "Status codes: **200** deployed; **400** bad input or corrupt archive, nothing changed; **401** bad key; **403** pool / path not allowed; **409** a deploy to that pool is already running; "
+            + "**500** failed after the pool was stopped (`poolRunning` tells whether it was started again, the folder may be partly deployed); **503** `Deploy:ApiKey` not configured. "
+            + "The call returns when the whole deploy is finished."
+    });
+    c.DocInclusionPredicate((_, api) => api.ActionDescriptor.RouteValues["controller"] == "Deploy");
+    c.AddSecurityDefinition("DeployKey", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+    {
+        Type = Microsoft.OpenApi.Models.SecuritySchemeType.ApiKey,
+        In = Microsoft.OpenApi.Models.ParameterLocation.Header,
+        Name = "X-Deploy-Key",
+        Description = "Value of Deploy:ApiKey in appsettings.json"
+    });
+    c.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
+    {
+        {
+            new Microsoft.OpenApi.Models.OpenApiSecurityScheme { Reference = new Microsoft.OpenApi.Models.OpenApiReference { Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme, Id = "DeployKey" } },
+            Array.Empty<string>()
+        }
+    });
+});
+
 // Everything requires login except endpoints marked [AllowAnonymous] (the login page).
 builder.Services.AddAuthentication(Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(o =>
@@ -63,7 +97,9 @@ app.Use(async (ctx, next) =>
         ctx.Response.StatusCode = 403;
         return;
     }
-    if (ctx.Request.Path.StartsWithSegments("/api") && !HttpMethods.IsGet(ctx.Request.Method)
+    // api/deploy is exempt: it uses no cookie (so no CSRF risk) and CI scripts authenticate with the X-Deploy-Key header.
+    if (ctx.Request.Path.StartsWithSegments("/api") && !ctx.Request.Path.StartsWithSegments("/api/deploy")
+        && !HttpMethods.IsGet(ctx.Request.Method)
         && ctx.Request.Headers["X-Requested-With"] != "LocalDiskBrowser")
     {
         ctx.Response.StatusCode = 403;
@@ -78,6 +114,27 @@ app.UseRouting();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Swagger page and JSON need the normal login (cookie), like the rest of the site.
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Request.Path.StartsWithSegments("/swagger") && ctx.User.Identity?.IsAuthenticated != true)
+    {
+        await Microsoft.AspNetCore.Authentication.AuthenticationHttpContextExtensions.ChallengeAsync(ctx);
+        return;
+    }
+    await next();
+});
+app.UseSwagger(o => o.PreSerializeFilters.Add((doc, req) =>
+{
+    // The app lives under a sub-path (/Deployer): without this "Try it out" would call /api/deploy at the site root.
+    doc.Servers = new List<Microsoft.OpenApi.Models.OpenApiServer> { new() { Url = req.PathBase.HasValue ? req.PathBase.Value : "/" } };
+}));
+app.UseSwaggerUI(o =>
+{
+    o.SwaggerEndpoint("v1/swagger.json", "Deploy API v1"); // relative, so it works under the sub-path
+    o.DocumentTitle = "Deploy API";
+});
 
 app.MapControllerRoute(
     name: "default",
