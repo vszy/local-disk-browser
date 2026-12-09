@@ -28,6 +28,9 @@ namespace LocalDiskBrowser.Controllers
             return View();
         }
 
+        // Anonymous on purpose: an error while rendering the login page would otherwise redirect to the login page
+        // again, forever (the URL grows until IIS answers 404.15).
+        [Microsoft.AspNetCore.Authorization.AllowAnonymous]
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
         {

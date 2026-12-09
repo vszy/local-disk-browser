@@ -80,6 +80,23 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+// Unhandled exceptions go to logs/app-error.log (IIS stdout logging is off). Only time, path and the exception: no headers, bodies or cookies.
+app.Use(async (ctx, next) =>
+{
+    try { await next(); }
+    catch (Exception ex)
+    {
+        try
+        {
+            var dir = Path.Combine(app.Environment.ContentRootPath, "logs");
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(Path.Combine(dir, "app-error.log"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {ctx.Request.Method} {ctx.Request.Path}{Environment.NewLine}{ex}{Environment.NewLine}{Environment.NewLine}");
+        }
+        catch { /* logging must never hide the original error */ }
+        throw;
+    }
+});
+
 // Optional: only needed when NOT hosted by IIS/ANCM (which sets the base path itself).
 if (app.Configuration["PathBase"] is { Length: > 0 } pathBase) app.UsePathBase(pathBase);
 

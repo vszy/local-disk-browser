@@ -2,6 +2,9 @@
 
 Newest first. The current version is in `LocalDiskBrowser.csproj` and at the top of `README.md`.
 
+### 2.9.1
+Fix: an error while showing the login page caused an endless redirect (login -> /Home/Error -> login ...) until IIS answered "404.15 query string too long", hiding the real error. `/Home/Error` is now anonymous. Unhandled exceptions are also written to `logs/app-error.log` (time, path, exception; no headers or bodies), so the real cause can be read on the server.
+
 ### 2.9.0
 **Swagger** for the Deploy API at `/swagger` (Swashbuckle.AspNetCore 6.9.0): interactive docs, an Authorize button for the `X-Deploy-Key`, and the status codes. Needs the normal login. Only `api/deploy` is documented. The server URL follows the sub-application path, so "Try it out" works under `/Deployer`.
 
